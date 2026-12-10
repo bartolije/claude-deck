@@ -532,16 +532,46 @@ function findSession(sessionId) {
 }
 
 // fork : nouvelle conversation qui repart de celle-ci (--fork-session) ; l'originale reste intacte.
-function resume(sessionId, { fork = false } = {}) {
+function resume(sessionId, { fork = false, cwd: hint = null } = {}) {
   if (!SESSION_ID_RE.test(sessionId || '')) return null;
   const known = findSession(sessionId);
-  const cwd = (known && known.cwd) || os.homedir();
+  const cwd = (known && known.cwd) || hint || os.homedir();
   const title = (known && (known.title || known.customTitle || known.aiTitle)) || `Reprise ${sessionId.slice(0, 8)}`;
   delete store.state.archived[sessionId];
   store.saveState();
   let command = fill(store.config.resumeCommand, { cwd, sessionId });
   if (fork) command += ' --fork-session';
   return startPty(command, fork ? `Copie — ${title}` : title, fork ? null : sessionId);
+}
+
+// --- Liens claude-deck:// (ouverts par d'autres applis, ex. claude-notif) --------------------------------
+// claude-deck://resume?session=<uuid>[&cwd=<dossier>] : reprend la conversation.
+// claude-deck://new[?cwd=<dossier>][&q=<prompt>] : nouvelle session, prompt pré-rempli mais jamais envoyé
+// (un lien peut venir d'une page web : rien ne part sans l'utilisateur).
+
+let pendingUrls = [];
+
+function openDeckUrl(raw) {
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'claude-deck:') return null;
+  const c = u.searchParams.get('cwd');
+  const cwd = c && path.isAbsolute(c) && fs.statSync(c, { throwIfNoEntry: false })?.isDirectory() ? c : null;
+  let key = null;
+  if (u.hostname === 'resume') key = resume(u.searchParams.get('session'), { cwd });
+  if (u.hostname === 'new') {
+    const q = (u.searchParams.get('q') || '').slice(0, 20000);
+    let command = cwd ? fill(store.config.newSessionInFolderCommand, { cwd }) : store.config.newSessionCommand;
+    // --prefill-b64 : option (non documentée) des liens claude-cli:// de Claude Code ; base64 = sûr pour le shell.
+    if (q) command += ` --deep-link-origin --prefill-b64=${Buffer.from(q).toString('base64')}`;
+    key = startPty(command, cwd ? `Nouvelle session — ${path.basename(cwd)}` : 'Nouvelle session');
+  }
+  if (key) select(key);
+  return key;
 }
 
 // --- Recherche dans toutes les conversations reprenables ------------------------------------------
@@ -1422,6 +1452,12 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', showWindow);
+  // Avant « ready » : un lien qui lance l'appli arrive avant que la fenêtre existe, il attend.
+  app.on('open-url', (e, url) => {
+    e.preventDefault();
+    if (pendingUrls) pendingUrls.push(url);
+    else openDeckUrl(url);
+  });
 
   app.whenReady().then(() => {
     // Contenu 100 % local : aucune permission web (micro, caméra, géolocalisation…) sauf l'écriture du
@@ -1454,6 +1490,9 @@ if (!gotLock) {
     setInterval(scanClosed, CLOSED_SCAN_MS);
     setInterval(scanBackground, BACKGROUND_SCAN_MS);
     updater.start();
+    const urls = pendingUrls;
+    pendingUrls = null;
+    urls.forEach(openDeckUrl);
   });
 
   // Mise à jour téléchargée : le bundle est remplacé juste après la fermeture (et relancé si demandé).

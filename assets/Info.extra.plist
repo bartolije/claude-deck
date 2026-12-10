@@ -2,6 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>Claude Deck</string>
+      <key>CFBundleURLSchemes</key><array><string>claude-deck</string></array>
+    </dict>
+  </array>
   <key>NSAppleEventsUsageDescription</key>
   <string>Claude Deck sélectionne l’onglet Terminal ou iTerm2 dans lequel tourne une session Claude.</string>
   <key>NSMicrophoneUsageDescription</key>

@@ -1,5 +1,9 @@
 # Changelog
 
+## Non publiée
+
+- Liens `claude-deck://` pour ouvrir Claude Deck depuis une autre appli : `claude-deck://resume?session=<id>` reprend une conversation, `claude-deck://new?cwd=<dossier>&q=<prompt>` ouvre une nouvelle session avec le prompt pré-rempli, jamais envoyé tout seul.
+
 ## 0.4.1
 
 - Merge requests citées avec leur projet (`groupe/projet!8045`, « See merge request … ») cliquables depuis n'importe quel dossier, même hors d'un dépôt git : l'adresse GitLab vient du dépôt de la session ou du modèle de secours des réglages.
