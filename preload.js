@@ -18,6 +18,7 @@ const EVENTS = [
 contextBridge.exposeInMainWorld('deck', {
   init: () => ipcRenderer.invoke('deck:init'),
   newSession: () => ipcRenderer.invoke('deck:new'),
+  newRoutedSession: (request) => ipcRenderer.invoke('deck:newRouted', request),
   newSessionInFolder: () => ipcRenderer.invoke('deck:newInFolder'),
   resume: (sessionId, opts) => ipcRenderer.invoke('deck:resume', sessionId, opts),
   search: (query) => ipcRenderer.invoke('deck:search', query),

@@ -19,6 +19,8 @@ history search and one-click resume. The interface is in French.*
   - 🟢 **Terminée, à lire** : Claude a fini et tu n'as pas encore regardé
   - 🔵 **En cours** : Claude travaille
   - ⚪ **Au repos**, ◌ **Fermées récemment**, 🟣 **Agents en arrière-plan** (`claude --bg`)
+- **Nouvelle demande** (`⌘N`) : tu écris ton prompt, l'appli propose un modèle et un effort d'après des règles
+  modifiables (clé `routes` de `config.json`), tu corriges si besoin, elle lance la session.
 - **Terminaux intégrés** (xterm.js + node-pty, comme le terminal de VS Code) : la commande de nouvelle session
   s'exécute dans un zsh de login interactif, avec ton `.zshrc`, ton PATH et tes alias. Quand Claude s'arrête, on
   retombe sur le shell.

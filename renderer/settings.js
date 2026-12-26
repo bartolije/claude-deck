@@ -13,6 +13,7 @@ const SETTINGS_TABS = [
 
 const SHORTCUT_LABELS = [
   ['newSession', 'Nouvelle session'],
+  ['routedSession', 'Nouvelle demande'],
   ['newSessionInFolder', 'Nouvelle session dans un dossier'],
   ['search', 'Rechercher dans les conversations'],
   ['nextAttention', 'Prochaine session qui t’attend'],

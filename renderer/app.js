@@ -1317,11 +1317,61 @@ summaryEl.addEventListener('click', (e) => {
 $('#btn-new').addEventListener('click', () => runAction('new'));
 $('#btn-new-folder').addEventListener('click', () => runAction('newFolder'));
 
+// --- Nouvelle demande : modèle et effort proposés d'après le prompt ---------------------------
+
+const routerEl = $('#router');
+const routerPrompt = $('#router-prompt');
+const routerModel = $('#router-model');
+const routerEffort = $('#router-effort');
+let routerTouched = false; // une correction à la main n'est plus écrasée par les règles
+
+routerModel.innerHTML = ROUTE_MODELS.map((m) => `<option>${m}</option>`).join('');
+routerEffort.innerHTML = ROUTE_EFFORTS.map((e) => `<option>${e}</option>`).join('');
+
+function suggestRoute() {
+  if (routerTouched) return;
+  const r = routePrompt(routerPrompt.value, S.config.routes);
+  routerModel.value = r.model;
+  routerEffort.value = r.effort;
+  $('#router-why').textContent = r.label;
+}
+
+function openRouter() {
+  if (routerEl.open) return;
+  routerTouched = false;
+  routerEl.returnValue = '';
+  suggestRoute();
+  routerEl.showModal();
+  routerPrompt.focus();
+}
+
+$('#btn-routed').addEventListener('click', openRouter);
+routerPrompt.addEventListener('input', suggestRoute);
+for (const el of [routerModel, routerEffort]) {
+  el.addEventListener('change', () => {
+    routerTouched = true;
+    $('#router-why').textContent = 'choisi à la main';
+  });
+}
+routerPrompt.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.isComposing) return;
+  e.preventDefault();
+  routerEl.querySelector('button').click();
+});
+routerEl.addEventListener('close', async () => {
+  if (routerEl.returnValue !== 'go' || !routerPrompt.value.trim()) return; // Échap : le texte est gardé
+  const key = await deck.newRoutedSession({ prompt: routerPrompt.value, model: routerModel.value, effort: routerEffort.value });
+  if (!key) return toast('La demande n’a pas pu être lancée');
+  routerPrompt.value = '';
+  clearSearch();
+  select(key);
+});
+
 // Entrée hors du terminal et de la recherche : action principale (reprendre, afficher…).
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   const a = document.activeElement;
-  if (a && (a.closest('.term') || a.tagName === 'INPUT' || a.tagName === 'BUTTON')) return;
+  if (a && (a.closest('dialog') || a.closest('.term') || a.tagName === 'INPUT' || a.tagName === 'BUTTON')) return;
   e.preventDefault();
   primaryAction(itemByKey(S.selected));
 });
@@ -1487,7 +1537,12 @@ deck.on('deck:config', (config) => {
 });
 
 deck.on('deck:command', (name) => {
-  if (name === 'next') step(1);
+  if (routerEl.open) {
+    if (name === 'selectAll') routerPrompt.select();
+    return;
+  }
+  if (name === 'routed') openRouter();
+  else if (name === 'next') step(1);
   else if (name === 'prev') step(-1);
   else if (name === 'nextAttention') nextAttention();
   else if (name === 'search') {

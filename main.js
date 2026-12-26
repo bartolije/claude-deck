@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const sessions = require('./lib/sessions');
 const { PtyManager, shellQuote } = require('./lib/ptys');
+const { ROUTE_MODELS, ROUTE_EFFORTS } = require('./renderer/router');
 const { Store, DEFAULT_CONFIG } = require('./lib/store');
 const { Updater, RELEASES_URL } = require('./lib/updater');
 const { Usage } = require('./lib/usage');
@@ -493,8 +494,8 @@ function select(key) {
   send('deck:select', key);
 }
 
-function startPty(command, label, resumeOf = null) {
-  const p = ptys.create({ command, shell: store.config.shell, env: ptyEnv(), label, resumeOf });
+function startPty(command, label, resumeOf = null, extraEnv = {}) {
+  const p = ptys.create({ command, shell: store.config.shell, env: { ...ptyEnv(), ...extraEnv }, label, resumeOf });
   if (resumeOf) {
     // La reprise n'est pas « du nouveau » : on évite qu'elle s'affiche comme terminée au démarrage.
     store.state.seen[resumeOf] = Date.now() + 20000;
@@ -509,6 +510,15 @@ function startNew() {
   const key = startPty(store.config.newSessionCommand, 'Nouvelle session');
   select(key);
   return key;
+}
+
+// « Nouvelle demande » : la commande de nouvelle session, avec le modèle et l'effort choisis. Le prompt passe par une
+// variable d'environnement : rien à échapper et rien d'interprété par le shell.
+function startRouted({ prompt, model, effort } = {}) {
+  const text = typeof prompt === 'string' ? prompt.trim() : '';
+  if (!text || text.length > 20000 || !ROUTE_MODELS.includes(model) || !ROUTE_EFFORTS.includes(effort)) return null;
+  const command = `${store.config.newSessionCommand} --model ${model} --effort ${effort} -- "$DECK_PROMPT"`;
+  return startPty(command, `Demande — ${model} · ${effort}`, null, { DECK_PROMPT: text });
 }
 
 async function startNewInFolder() {
@@ -1098,6 +1108,7 @@ function buildMenu() {
       label: 'Session',
       submenu: [
         { label: 'Nouvelle session', accelerator: sc('newSession'), click: () => startNew() },
+        { label: 'Nouvelle demande…', accelerator: sc('routedSession'), click: command('routed') },
         {
           label: 'Nouvelle session dans un dossier…',
           accelerator: sc('newSessionInFolder'),
@@ -1247,6 +1258,7 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle('deck:new', () => startNew());
+  ipcMain.handle('deck:newRouted', (_e, request) => startRouted(request));
   ipcMain.handle('deck:newInFolder', () => startNewInFolder());
   ipcMain.handle('deck:resume', (_e, sessionId, opts) => resume(sessionId, { fork: !!(opts && opts.fork) }));
   ipcMain.handle('deck:search', (_e, query) => search(String(query || '').slice(0, 200)));

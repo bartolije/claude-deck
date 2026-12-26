@@ -1681,3 +1681,51 @@ select.field {
   background: #4d5666;
   background-clip: padding-box;
 }
+
+/* Nouvelle demande */
+.router {
+  width: min(560px, 90vw);
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.router::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.router h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.router textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px var(--ui);
+}
+
+.router-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.router-row .btn {
+  margin-left: auto;
+}
+
+#router-why,
+.router-hint {
+  color: var(--muted);
+  font-size: 12px;
+}

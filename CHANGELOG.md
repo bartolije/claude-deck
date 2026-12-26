@@ -1,7 +1,8 @@
 # Changelog
 
-## Non publiée
+## 0.5.0
 
+- **Nouvelle demande** (`⌘N`) : le prompt choisit le modèle et l'effort (règles `routes` de `config.json`, corrigeables avant de lancer).
 - Liens `claude-deck://` pour ouvrir Claude Deck depuis une autre appli : `claude-deck://resume?session=<id>` reprend une conversation, `claude-deck://new?cwd=<dossier>&q=<prompt>` ouvre une nouvelle session avec le prompt pré-rempli, jamais envoyé tout seul.
 
 ## 0.4.1

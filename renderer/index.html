@@ -22,6 +22,9 @@
           Nouvelle session
           <kbd>⌘T</kbd>
         </button>
+        <button id="btn-routed" class="btn icon" title="Nouvelle demande : modèle et effort choisis d’après le prompt (⌘N)">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v8H7l-3 3v-3H2z" /></svg>
+        </button>
         <button id="btn-new-folder" class="btn icon" title="Nouvelle session dans un autre dossier… (⇧⌘T)">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z" /></svg>
         </button>
@@ -54,6 +57,22 @@
       <section id="empty" class="empty"></section>
     </main>
 
+    <dialog id="router" class="router" aria-labelledby="router-title">
+      <form method="dialog">
+        <h2 id="router-title">Nouvelle demande</h2>
+        <textarea id="router-prompt" rows="6" maxlength="20000" required placeholder="Que veux-tu faire ?" aria-label="Demande"></textarea>
+        <div class="router-row">
+          <label>Modèle <select id="router-model"></select></label>
+          <label>Effort <select id="router-effort"></select></label>
+          <span id="router-why" role="status"></span>
+        </div>
+        <div class="router-row">
+          <span class="router-hint">↩ lancer · ⇧↩ à la ligne · ⇥ corriger · esc annuler</span>
+          <button class="btn primary" value="go">Lancer</button>
+        </div>
+      </form>
+    </dialog>
+
     <div id="toast" class="toast" hidden></div>
 
     <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
@@ -64,6 +83,7 @@
     <script src="stats.js"></script>
     <script src="issue-links.js"></script>
     <script src="settings.js"></script>
+    <script src="router.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
