@@ -1555,7 +1555,7 @@ if (!gotLock) {
     store.state.openNow = [];
     usage = new Usage(app.getPath('userData'));
     if (usage.bridgeState().installed) usage.writeScript(); // garde le script en phase avec cette version
-    if (app.dock) {
+    if (app.dock && !app.isPackaged) { // appli empaquetée : le bundle porte déjà cette icône
       const icon = path.join(__dirname, 'assets', 'icon.png');
       if (fs.existsSync(icon)) app.dock.setIcon(icon);
     }
