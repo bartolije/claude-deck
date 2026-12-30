@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0
+
+- `config.json` mal écrit (une virgule en trop…) : tes réglages ne sont plus remplacés par ceux par défaut, l'appli te prévient et garde les précédents. Un fichier modifié à la main est relu avec tous les éditeurs.
+- Mises à jour : la nouvelle version est revérifiée juste avant d'être installée ; abîmée, elle est jetée et l'ancienne reste en place.
+- Reprendre une session déjà ouverte l'affiche au lieu de la lancer une deuxième fois.
+- Liens `claude-deck://new` : le dossier et le prompt sont montrés, et l'ouverture confirmée.
+- Le raccourci global et le compteur masqué de la barre des menus sont bien appliqués au démarrage.
+- Si l'affichage plante, il se recharge et les sessions continuent ; après un arrêt brutal, elles sont proposées en reprise.
+- « Rapatrier » revérifie que la session est au repos après ta confirmation.
+- « Nouvelle demande » : le prompt ne reste plus dans le terminal une fois Claude terminé, et les motifs `\S`, `\D`… des règles sont respectés.
+- Moins de processeur utilisé en continu.
+- Electron 45, mode renforcé de macOS et contrôle d'intégrité de l'appli.
+
 ## 0.5.0
 
 - **Nouvelle demande** (`⌘N`) : le prompt choisit le modèle et l'effort (règles `routes` de `config.json`, corrigeables avant de lancer).

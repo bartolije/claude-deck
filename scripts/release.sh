@@ -24,6 +24,7 @@ rm -rf "$OUT" && mkdir -p "$OUT"
 awk -v v="$VERSION" '$0 ~ "^## " { if (found) exit; if ($2 == v) { found = 1; next } } found' CHANGELOG.md > "$OUT/notes.md"
 [ -s "$OUT/notes.md" ] || { echo "Pas de section « ## $VERSION » dans CHANGELOG.md."; exit 1; }
 
+npm test
 bash scripts/package.sh
 
 ditto -c -k --keepParent "$APP" "$OUT/$NAME.zip"

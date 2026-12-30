@@ -24,6 +24,7 @@ const REFRESH_MS = 1000;
 const CLOSED_SCAN_MS = 20000;
 const BACKGROUND_SCAN_MS = 60000;
 const LIVE_META_MAX_AGE_MS = 2500;
+const STARTING_MS = 20000; // au-delà, un terminal sans session Claude n'est plus « en démarrage »
 const SESSION_ID_RE = /^[0-9a-f-]{36}$/i;
 const BG_ID_RE = /^[\w-]{4,64}$/;
 
@@ -287,7 +288,7 @@ async function buildItems() {
   // Terminaux de l'appli où Claude ne tourne pas (encore, ou plus).
   for (const p of ptys.list()) {
     if (matched.has(p.id)) continue;
-    const starting = !p.lastSessionId && now - p.createdAt < 20000;
+    const starting = !p.lastSessionId && now - p.createdAt < STARTING_MS;
     out.push({
       key: `pty:${p.id}`,
       kind: 'shell',
@@ -351,7 +352,12 @@ async function buildItems() {
     }
   }
 
-  if (seenChanged || archiveChanged) store.saveState();
+  // Sessions ouvertes dans l'appli, tenues à jour : après un plantage, elles sont proposées en reprise.
+  const openNow = out.filter((i) => i.kind === 'live' && i.host === 'app').map((i) => i.sessionId);
+  const openChanged = !quitting && String(openNow) !== String(store.state.openNow || []);
+  if (openChanged) store.state.openNow = openNow;
+
+  if (seenChanged || archiveChanged || openChanged) store.saveState();
   if (store.firstRun && !primed) store.saveState();
   notifyTransitions(out, focused);
   primed = true;
@@ -541,9 +547,20 @@ function findSession(sessionId) {
   );
 }
 
+// Clé de la session si elle tourne déjà (ou démarre) : deux Claude ne doivent pas écrire dans la même conversation.
+function runningKey(sessionId) {
+  const live = items.find((i) => i.kind === 'live' && i.sessionId === sessionId && sessions.isAlive(i.pid));
+  if (live) return live.key;
+  // Reprise tout juste lancée, pas encore au registre de Claude Code.
+  const p = ptys.list().find((x) => x.resumeOf === sessionId && !x.lastSessionId && Date.now() - x.createdAt < STARTING_MS);
+  return p ? `pty:${p.id}` : null;
+}
+
 // fork : nouvelle conversation qui repart de celle-ci (--fork-session) ; l'originale reste intacte.
 function resume(sessionId, { fork = false, cwd: hint = null } = {}) {
   if (!SESSION_ID_RE.test(sessionId || '')) return null;
+  const running = fork ? null : runningKey(sessionId);
+  if (running) return running;
   const known = findSession(sessionId);
   const cwd = (known && known.cwd) || hint || os.homedir();
   const title = (known && (known.title || known.customTitle || known.aiTitle)) || `Reprise ${sessionId.slice(0, 8)}`;
@@ -557,11 +574,26 @@ function resume(sessionId, { fork = false, cwd: hint = null } = {}) {
 // --- Liens claude-deck:// (ouverts par d'autres applis, ex. claude-notif) --------------------------------
 // claude-deck://resume?session=<uuid>[&cwd=<dossier>] : reprend la conversation.
 // claude-deck://new[?cwd=<dossier>][&q=<prompt>] : nouvelle session, prompt pré-rempli mais jamais envoyé
-// (un lien peut venir d'une page web : rien ne part sans l'utilisateur).
+// (un lien peut venir d'une page web : rien ne part sans l'utilisateur). Dossier et prompt sont montrés avant
+// d'ouvrir : la commande configurée peut lancer Claude sans demande d'autorisation.
 
 let pendingUrls = [];
 
-function openDeckUrl(raw) {
+async function confirmLink(cwd, q) {
+  showWindow();
+  const shown = q.length > 600 ? `${q.slice(0, 600)}…\n(${q.length} caractères au total)` : q;
+  const { response } = await confirmBox({
+    type: 'question',
+    buttons: ['Ouvrir', 'Annuler'],
+    defaultId: 1,
+    cancelId: 1,
+    message: 'Un lien demande d’ouvrir une session Claude',
+    detail: [cwd && `Dossier : ${cwd}`, q && `Prompt pré-rempli, à relire avant de l’envoyer :\n${shown}`].filter(Boolean).join('\n\n'),
+  });
+  return response === 0;
+}
+
+async function openDeckUrl(raw) {
   let u;
   try {
     u = new URL(raw);
@@ -575,12 +607,13 @@ function openDeckUrl(raw) {
   if (u.hostname === 'resume') key = resume(u.searchParams.get('session'), { cwd });
   if (u.hostname === 'new') {
     const q = (u.searchParams.get('q') || '').slice(0, 20000);
+    if ((q || cwd) && !(await confirmLink(cwd, q))) return null;
     let command = cwd ? fill(store.config.newSessionInFolderCommand, { cwd }) : store.config.newSessionCommand;
     // --prefill-b64 : option (non documentée) des liens claude-cli:// de Claude Code ; base64 = sûr pour le shell.
     if (q) command += ` --deep-link-origin --prefill-b64=${Buffer.from(q).toString('base64')}`;
     key = startPty(command, cwd ? `Nouvelle session — ${path.basename(cwd)}` : 'Nouvelle session');
   }
-  if (key) select(key);
+  if (key) openItem(key);
   return key;
 }
 
@@ -759,6 +792,20 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
     },
+  });
+  // L'affichage a planté : les sessions tournent toujours, on recharge et les terminaux sont rejoués.
+  let lastCrash = 0;
+  win.webContents.on('render-process-gone', (_e, details) => {
+    if (quitting || details.reason === 'clean-exit') return;
+    console.error('affichage arrêté', details.reason);
+    const again = Date.now() - lastCrash < 10000;
+    lastCrash = Date.now();
+    if (!again) return win.webContents.reload();
+    confirmBox({
+      type: 'error',
+      message: 'L’affichage de Claude Deck plante à répétition',
+      detail: 'Tes sessions tournent toujours : ne quitte pas l’appli, essaie Présentation › Recharger l’interface.',
+    });
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => win.show());
@@ -940,8 +987,7 @@ function applyTray() {
     if (tray) tray.destroy();
     tray = null;
   } else if (!tray) {
-    if (store.config.showTray !== false) createTray();
-    applyGlobalShortcut();
+    createTray();
     updateIndicators();
   }
 }
@@ -1023,6 +1069,7 @@ async function permissionAction(action) {
     if (status === 'not-determined') await systemPreferences.askForMediaAccess('microphone');
     else if (status !== 'granted') shell.openExternal(SETTINGS_PANES.microphone);
   } else if (action === 'relaunch') {
+    if (updater.staged) return installUpdateNow(); // sinon l'ancienne version redémarrerait pendant l'échange
     app.relaunch();
     app.quit(); // la confirmation habituelle s'affiche si des sessions tournent dans l'appli
   } else if (SETTINGS_PANES[action]) {
@@ -1337,14 +1384,18 @@ function registerIpc() {
   ipcMain.handle('deck:adopt', async (_e, sessionId) => {
     const it = items.find((i) => i.sessionId === sessionId && i.host === 'external');
     if (!it) return null;
-    if (it.state === 'busy' || it.state === 'waiting') {
+    // Relu à chaque appel : Claude peut repartir pendant que la confirmation est affichée.
+    const refuseIfBusy = async () => {
+      const now = items.find((i) => i.sessionId === sessionId);
+      if (!now || (now.state !== 'busy' && now.state !== 'waiting')) return false;
       await confirmBox({
         type: 'info',
         message: 'Session occupée',
         detail: 'Claude est en train de travailler (ou attend une réponse) dans cette session. Attends qu’elle soit au repos pour la rapatrier.',
       });
-      return null;
-    }
+      return true;
+    };
+    if (await refuseIfBusy()) return null;
     const where = it.hostApp || 'son terminal';
     const { response } = await confirmBox({
       type: 'question',
@@ -1354,7 +1405,7 @@ function registerIpc() {
       message: `Rapatrier « ${shorten(it.title, 60)} » dans Claude Deck ?`,
       detail: `La session sera arrêtée dans ${where}, puis reprise ici avec --resume (même conversation, même dossier). L’onglet d’origine retombera sur le shell.`,
     });
-    if (response !== 0) return null;
+    if (response !== 0 || (await refuseIfBusy())) return null;
     const ok = await sessions.terminate(it.pid);
     if (!ok) {
       await confirmBox({ type: 'error', message: 'La session ne s’est pas arrêtée', detail: `Le processus ${it.pid} tourne toujours.` });
@@ -1424,7 +1475,19 @@ function registerIpc() {
 let configWriteGuard = 0;
 function writeConfig() {
   configWriteGuard = Date.now();
-  fs.writeFileSync(store.configFile, `${JSON.stringify(store.config, null, 2)}\n`);
+  store.saveConfig();
+}
+
+let configErrorShown = null;
+function warnConfigError() {
+  if (store.configError && store.configError !== configErrorShown) {
+    confirmBox({
+      type: 'warning',
+      message: 'config.json est illisible',
+      detail: `${store.configError}\n\nLe fichier n’a pas été modifié et les réglages précédents restent actifs. Corrige-le, puis enregistre : il sera relu.`,
+    });
+  }
+  configErrorShown = store.configError;
 }
 
 function watchFiles() {
@@ -1435,11 +1498,15 @@ function watchFiles() {
   }
   let t = null;
   try {
-    fs.watch(store.configFile, () => {
+    // Le dossier plutôt que le fichier : un éditeur qui remplace le fichier ferait perdre sa trace.
+    fs.watch(path.dirname(store.configFile), (_event, name) => {
+      if (name !== path.basename(store.configFile)) return;
       clearTimeout(t);
       t = setTimeout(() => {
         if (Date.now() - configWriteGuard < 1000) return;
         store.reloadConfig();
+        warnConfigError();
+        if (store.configError) return;
         buildMenu(); // coches des menus Présentation
         send('deck:config', store.config);
         scanClosed();
@@ -1483,6 +1550,9 @@ if (!gotLock) {
       credits: 'Projet indépendant, non affilié à Anthropic.',
     });
     store = new Store(app.getPath('userData'));
+    // Encore rempli au lancement : l'appli ne s'est pas fermée normalement la dernière fois.
+    if (store.state.openNow && store.state.openNow.length) store.state.lastOpen = store.state.openNow;
+    store.state.openNow = [];
     usage = new Usage(app.getPath('userData'));
     if (usage.bridgeState().installed) usage.writeScript(); // garde le script en phase avec cette version
     if (app.dock) {
@@ -1492,8 +1562,10 @@ if (!gotLock) {
     registerIpc();
     buildMenu();
     createWindow();
-    createTray();
+    applyTray();
+    applyGlobalShortcut();
     watchFiles();
+    warnConfigError();
     scanClosed();
     scanBackground();
     setTimeout(buildSearchIndex, 3000);
@@ -1542,6 +1614,7 @@ if (!gotLock) {
     }
     quitting = true;
     store.state.lastOpen = inApp.map((i) => i.sessionId);
+    store.state.openNow = [];
     store.saveStateNow();
     ptys.killAll();
   });

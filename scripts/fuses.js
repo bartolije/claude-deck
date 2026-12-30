@@ -21,6 +21,8 @@ flipFuses(path.join(appPath, 'Contents', 'MacOS', 'Claude Deck'), {
   // EnableCookieEncryption reste désactivé : l'appli n'a aucun cookie, et avec une signature ad hoc la clé
   // rangée dans le trousseau déclencherait une demande d'accès après chaque mise à jour.
   [FuseV1Options.OnlyLoadAppFromAsar]: true,
+  // app.asar doit avoir l'empreinte inscrite dans Info.plist, lui-même couvert par la signature.
+  [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
 })
   .then(() => console.log('Fusibles appliqués'))
   .catch((err) => {

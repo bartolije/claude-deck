@@ -144,9 +144,10 @@ envoie la conversation dans l'historique du terminal, avec une barre de défilem
   l'appli, la clé privée ne quitte pas la machine de publication. L'URL de l'archive est construite par l'appli, le
   zip doit avoir l'empreinte SHA-256 annoncée, et l'appli extraite doit porter le même identifiant, la bonne version
   et une signature de code valide, émise par la même identité que l'appli installée. Le remplacement se fait après la
-  fermeture, avec retour arrière en cas d'échec.
+  fermeture, signature revérifiée juste avant, avec retour arrière en cas d'échec.
 - **Electron verrouillé** : isolation de contexte, sandbox, CSP stricte, aucune navigation ni fenêtre externe,
-  permissions web refusées, fusibles `RunAsNode`, `NODE_OPTIONS` et `--inspect` désactivés, débogage distant refusé.
+  permissions web refusées, fusibles `RunAsNode`, `NODE_OPTIONS` et `--inspect` désactivés, débogage distant refusé,
+  intégrité de `app.asar` contrôlée, mode renforcé de macOS.
   Les programmes des terminaux peuvent écrire dans le presse-papiers (OSC 52) mais pas le lire.
 
 ## Développement
@@ -163,7 +164,7 @@ Structure :
 - `main.js` : fenêtre, menus, barre des menus, notifications, IPC, état des sessions, recherche
 - `lib/sessions.js` : registre, transcripts, historique, aperçu, terminal hôte, arrêt propre
 - `lib/ptys.js` : terminaux intégrés (node-pty)
-- `lib/updater.js` : mises à jour signées
+- `lib/updater.js`, `lib/swap.js` : mises à jour signées, remplacement de l'appli
 - `lib/store.js` : `config.json` et `state.json`
 - `renderer/` : interface (HTML, CSS, JavaScript sans framework, xterm.js)
 
@@ -175,7 +176,7 @@ Structure :
    versions installées refusent les mises à jour. L'identité stable permet à macOS de garder les autorisations de
    l'appli (contrôle de Terminal, dossiers…) d'une version à l'autre.
 2. Mettre à jour `version` dans `package.json`, ajouter la section `## <version>` en tête de `CHANGELOG.md`, committer.
-3. `npm run release` : construit l'appli, le zip, le DMG et `latest.json` signé, pousse le tag et crée la release.
+3. `npm run release` : lance les tests, construit l'appli, le zip, le DMG et `latest.json` signé, pousse le tag et crée la release.
    `npm run release:dry` fait tout sauf publier.
 
 ## Licence
