@@ -651,7 +651,8 @@ function buildSearchIndex() {
         prompts,
         answers,
         days: digest.days,
-        n: { title: norm(title), cwd: norm(cwd), prompts: prompts.map((p) => norm(p.text)), answers: norm(answers) },
+        // Prompts et réponses déjà normalisés sont gardés avec leur texte : ils changent rarement d'une indexation à l'autre.
+        n: { title: norm(title), cwd: norm(cwd), prompts: prompts.map((p) => (p.norm ??= norm(p.text))), answers: (digest.norm ??= norm(answers)) },
       });
     }
     searchIndex = { builtAt: Date.now(), entries };
