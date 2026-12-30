@@ -9,7 +9,8 @@ const SESSION_WINDOW = 5 * HOUR;
 const WEEK_WINDOW = 7 * DAY;
 
 const fmtInt = (n) => new Intl.NumberFormat('fr-FR').format(Math.round(n || 0));
-const fmtCompact = (n) => new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 }).format(n || 0);
+const compact = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 });
+const fmtCompact = (n) => compact.format(n || 0);
 const level = (p) => (p >= 90 ? 'crit' : p >= 70 ? 'warn' : 'ok');
 const clampPct = (p) => Math.max(0, Math.min(100, Math.round(p)));
 
@@ -205,9 +206,11 @@ function lineChart(points, t0, t1, ticks) {
 }
 
 function historySeries(history, key, t0, t1) {
+  // Un seul formateur pour tous les points, recréé à chaque dessin : il garde le fuseau horaire de sa création.
+  const when = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   return history
     .filter((h) => h[key] != null && h.t >= t0 && h.t <= t1)
-    .map((h) => ({ t: h.t, v: h[key], label: `${new Date(h.t).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} — ${h[key]} %` }));
+    .map((h) => ({ t: h.t, v: h[key], label: `${when.format(h.t)} — ${h[key]} %` }));
 }
 
 function lastDays(daysMap, n = 30) {
@@ -382,3 +385,5 @@ function permsHtml(p) {
     </section>
   </div>`;
 }
+
+if (typeof module !== 'undefined') module.exports = { historySeries, fmtCompact };
