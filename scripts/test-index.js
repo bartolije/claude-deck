@@ -16,7 +16,7 @@ const answer = (text, extra) =>
   `${JSON.stringify({ type: 'assistant', message: { id: `m${++id}`, model: 'x', content: [{ type: 'text', text }], usage: { output_tokens: id } }, timestamp: '2026-01-02T10:00:00Z', ...extra })}\n`;
 
 // Un « lancement » : module neuf, donc caches en mémoire vides.
-async function launch(useIndex = true) {
+async function launch(useIndex = true, refresh = null) {
   delete require.cache[require.resolve('../lib/sessions.js')];
   const sessions = require('../lib/sessions.js');
   const files = (await sessions.listTranscripts()).map((x) => x.file);
@@ -24,6 +24,14 @@ async function launch(useIndex = true) {
   const digests = {};
   for (const f of files) digests[path.basename(f, '.jsonl')] = await sessions.transcriptDigest(f);
   if (useIndex) await sessions.saveDigests(indexFile, files);
+  if (useIndex && refresh) {
+    // Rafraîchissement pendant la journée : le fichier n'est pas réécrit
+    const before = fs.readFileSync(indexFile, 'utf8');
+    refresh();
+    for (const f of files) await sessions.transcriptDigest(f);
+    await sessions.saveDigests(indexFile, files);
+    assert.strictEqual(fs.readFileSync(indexFile, 'utf8'), before);
+  }
   return digests;
 }
 const check = async (what) => assert.deepStrictEqual(await launch(), await launch(false), what);
@@ -43,6 +51,9 @@ const saved = () => JSON.parse(fs.readFileSync(indexFile, 'utf8').split('\n')[1]
   assert.strictEqual(Object.keys(saved()).length, 9);
   assert.doesNotMatch(fs.readFileSync(indexFile, 'utf8'), /bonjour|réponse|deux/); // aucun texte de conversation
   assert.strictEqual(fs.statSync(indexFile).mode & 0o777, 0o600);
+
+  await launch(true, () => fs.appendFileSync(file('grandi'), answer('pendant la journée')));
+  await check('relance après un rafraîchissement');
 
   // Les transcripts ont changé entre deux lancements
   fs.appendFileSync(file('grandi'), answer('trois'));
