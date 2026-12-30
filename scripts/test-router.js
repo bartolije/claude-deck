@@ -24,4 +24,9 @@ assert.strictEqual(route(`combien de lignes ? ${'x'.repeat(200)} audit`), 'sonne
 // config.json édité à la main : les règles cassées sont ignorées
 assert.strictEqual(route('x', [null, { match: '(', model: 'opus', effort: 'low' }, { match: 'x', model: 'gpt', effort: 'low' }]), 'sonnet medium');
 assert.strictEqual(route('x', 'pas une liste'), 'sonnet medium');
+// Les classes en majuscule (\S, \D…) gardent leur sens, casse et accents restent ignorés
+const perso = (match) => [{ match, model: 'opus', effort: 'low' }];
+assert.strictEqual(route('  bonjour', perso('^\\S+')), 'sonnet medium');
+assert.strictEqual(route('123', perso('\\D')), 'sonnet medium');
+assert.strictEqual(route('vérifie l’ÉVOLUTION', perso('Évolution')), 'opus low');
 console.log('router OK');

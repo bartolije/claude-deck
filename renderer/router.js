@@ -5,7 +5,8 @@
 const ROUTE_MODELS = ['haiku', 'sonnet', 'opus', 'fable'];
 const ROUTE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
-const plain = (s) => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+// Pas de toLowerCase : dans un motif, il changerait \S en \s, \D en \d…
+const plain = (s) => String(s).normalize('NFD').replace(/\p{M}/gu, '');
 
 // head : la règle ne regarde que le début du message (un mot cité plus loin ne fait pas monter de gamme).
 const HEAD = 200;
@@ -15,7 +16,7 @@ function routePrompt(prompt, rules) {
   for (const r of Array.isArray(rules) ? rules : []) {
     if (!r || !r.match || !ROUTE_MODELS.includes(r.model) || !ROUTE_EFFORTS.includes(r.effort)) continue;
     try {
-      if (new RegExp(plain(r.match)).test(r.head ? text.slice(0, HEAD) : text)) return { model: r.model, effort: r.effort, label: String(r.label || r.match) };
+      if (new RegExp(plain(r.match), 'i').test(r.head ? text.slice(0, HEAD) : text)) return { model: r.model, effort: r.effort, label: String(r.label || r.match) };
     } catch {
       // motif invalide dans config.json : on passe à la règle suivante
     }
