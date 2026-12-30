@@ -634,6 +634,9 @@ function buildSearchIndex() {
   indexing = (async () => {
     const list = await sessions.describeTranscripts(await sessions.listTranscripts());
     const hist = await sessions.readHistory();
+    const indexFile = path.join(app.getPath('userData'), 'index.json');
+    const files = list.map((m) => m.file);
+    await sessions.restoreDigests(indexFile, files);
     const entries = [];
     for (const m of list) {
       const h = hist.get(m.sessionId);
@@ -655,6 +658,7 @@ function buildSearchIndex() {
       });
     }
     searchIndex = { builtAt: Date.now(), entries };
+    sessions.saveDigests(indexFile, files); // sans attendre : la recherche est déjà prête
   })()
     .catch((err) => console.error('index', err))
     .finally(() => {
