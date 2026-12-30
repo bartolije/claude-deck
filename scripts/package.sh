@@ -14,7 +14,7 @@ npx electron-packager . 'Claude Deck' \
   --app-bundle-id=io.github.bartolije.claude-deck \
   --extend-info=assets/Info.extra.plist \
   --asar.unpackDir=node_modules/node-pty \
-  --ignore='^/(dist|scripts|docs|\.github)(/|$)' \
+  --ignore='^/(dist|scripts|docs|\.github|\.claude)(/|$)' \
   --ignore='^/(README\.md|CHANGELOG\.md|LICENSE)$' \
   --ignore='node-pty/prebuilds/(win32|darwin-x64)'
 
