@@ -137,7 +137,7 @@ envoie la conversation dans l'historique du terminal, avec une barre de défilem
   requête réseau est la vérification des mises à jour sur GitHub. Il ne lit jamais les identifiants de Claude Code.
 - **Index gardé d'un lancement à l'autre.** Pour ne pas relire tous les transcripts à chaque lancement, l'appli écrit
   `index.json` dans son dossier de données, lisible par toi seul : chemin, taille et dates de chaque transcript,
-  compteurs par jour et position des réponses, relues ensuite dans le transcript. Aucun texte de conversation n'y est
+  compteurs par jour, position et empreinte des réponses, relues ensuite dans le transcript. Aucun texte de conversation n'y est
   copié. Le fichier est mis à jour une fois par lancement : un transcript supprimé en sort au lancement suivant. Tu
   peux effacer ce fichier, il sera refait.
 - **Autorisations macOS.** Les programmes lancés dans les terminaux de Claude Deck (Claude Code, ses serveurs MCP)
