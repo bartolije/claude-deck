@@ -13,7 +13,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node scripts/test-issue-links.js && node scripts/test-router.js && node scripts/test-ptys.js && node scripts/test-store.js && node scripts/test-swap.js",
+    "test": "node scripts/test-issue-links.js && node scripts/test-router.js && node scripts/test-stats.js && node scripts/test-ptys.js && node scripts/test-store.js && node scripts/test-swap.js",
     "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper",
     "icons": "electron scripts/make-icons.js && bash scripts/make-icns.sh",
     "package": "bash scripts/package.sh",
