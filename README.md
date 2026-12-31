@@ -135,6 +135,11 @@ envoie la conversation dans l'historique du terminal, avec une barre de défilem
 
 - **Tout reste sur ta machine.** Claude Deck lit les fichiers de Claude Code en local et n'envoie rien. Sa seule
   requête réseau est la vérification des mises à jour sur GitHub. Il ne lit jamais les identifiants de Claude Code.
+- **Index gardé d'un lancement à l'autre.** Pour ne pas relire tous les transcripts à chaque lancement, l'appli écrit
+  `index.json` dans son dossier de données, lisible par toi seul : chemin, taille et dates de chaque transcript,
+  compteurs par jour, position et empreinte des réponses, relues ensuite dans le transcript. Aucun texte de conversation n'y est
+  copié. Le fichier est mis à jour une fois par lancement : un transcript supprimé en sort au lancement suivant. Tu
+  peux effacer ce fichier, il sera refait.
 - **Autorisations macOS.** Les programmes lancés dans les terminaux de Claude Deck (Claude Code, ses serveurs MCP)
   sont rattachés à Claude Deck, comme ils l'étaient à Terminal.app : macOS demande l'accès à Documents, à
   Téléchargements ou aux données d'autres apps la première fois. Une appli ne peut pas s'accorder ces droits
