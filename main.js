@@ -656,6 +656,7 @@ function buildSearchIndex() {
       });
     }
     searchIndex = { builtAt: Date.now(), entries };
+    sessions.recheckDigests().catch((err) => console.error('index', err)); // sans attendre : servira au prochain passage
   })()
     .catch((err) => console.error('index', err))
     .finally(() => {

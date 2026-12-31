@@ -24,7 +24,7 @@ fs.promises.open = async (...args) => {
 };
 const load = () => {
   delete require.cache[require.resolve('../lib/sessions.js')];
-  return require('../lib/sessions.js').transcriptDigest;
+  return require('../lib/sessions.js');
 };
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-digest-'));
@@ -35,10 +35,10 @@ const tool = (n) => JSON.stringify({ type: 'user', message: { content: 'x'.repea
 const requests = (d) => Object.values(d.days).reduce((n, v) => n + v.requests, 0);
 
 (async () => {
-  const digest = load();
+  const { transcriptDigest: digest, recheckDigests } = load();
   const same = async (tag) => {
     const d = await digest(f);
-    assert.deepStrictEqual(d, await load()(f), tag);
+    assert.deepStrictEqual(d, await load().transcriptDigest(f), tag);
     return d;
   };
   const step = (tag, data) => {
@@ -93,6 +93,12 @@ const requests = (d) => Object.values(d.days).reduce((n, v) => n + v.requests, 0
   fs.renameSync(`${f}.t`, f);
   await same('remplacé par un autre fichier, même fin');
 
+  // Caractère à cheval sur deux blocs de lecture de 1 Mo
+  for (const n of [0, 1]) {
+    fs.writeFileSync(f, `${tool(2 ** 20 - 500 + n)}\n${answer(`b${n}`, 'é'.repeat(1000))}\n`);
+    assert.strictEqual((await same('à cheval sur deux blocs')).answers, `${'é'.repeat(1000)}\n`);
+  }
+
   // Le fichier grandit, ou est réécrit, pendant qu'il est lu
   const write = (id) => fs.writeFileSync(f, `${answer(id, id)}\n${tool(3e6)}\n${answer('fin', 'fin')}\n${tool(200)}\n`);
   write('p1');
@@ -103,6 +109,33 @@ const requests = (d) => Object.values(d.days).reduce((n, v) => n + v.requests, 0
   onRead = () => write('q2-plus-long');
   await digest(f);
   await step('réécrit pendant la lecture', `${answer('q3', 'suite')}\n`);
+
+  // Modifié sur place, à longueur égale et loin de la fin : invisible, mais relu en entier au bout de 10 minutes
+  fs.writeFileSync(f, `${answer('r1', 'avant')}\n${tool(1e5)}\n`);
+  await digest(f);
+  fs.writeFileSync(f, `${answer('r1', 'APRES')}\n${tool(1e5)}\n${answer('r2', 'suite')}\n`);
+  await digest(f);
+  await recheckDigests();
+  assert.strictEqual((await digest(f)).answers, 'avant\nsuite\n');
+  const now = Date.now;
+  Date.now = () => now() + 11 * 60 * 1000;
+  await recheckDigests();
+  Date.now = now;
+  assert.strictEqual((await same('relecture complète')).answers, 'APRES\nsuite\n');
+
+  // Suite d'opérations au hasard, toujours la même
+  let seed = 1;
+  const rand = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  fs.writeFileSync(f, '');
+  for (let i = 0; i < 400; i++) {
+    const op = rand(20);
+    const lines = fs.readFileSync(f, 'utf8').split('\n');
+    if (op === 0) fs.truncateSync(f, rand(fs.statSync(f).size + 1));
+    else if (op === 1) fs.writeFileSync(f, lines.filter((_, n) => n !== lines.length - 2 - rand(5)).join('\n'));
+    const line = Buffer.from(`${rand(4) ? answer(`h${rand(200)}`, 'é€😀'.repeat(rand(300)), { isSidechain: !rand(5) }) : tool(rand(40000))}\n`);
+    fs.appendFileSync(f, op < 5 ? line.subarray(0, rand(line.length)) : line); // parfois une ligne coupée n'importe où
+    await same(`au hasard, étape ${i}`);
+  }
 
   fs.unlinkSync(f);
   assert.deepStrictEqual(await same('supprimé'), { answers: '', days: {} });
